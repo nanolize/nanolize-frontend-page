@@ -16,7 +16,7 @@ agent answers no message.
 | `tmp-project-page/detectron2-attended-detail.html`, `tqdm-attended-detail.html` | The detailed run page for the two runs. |
 | `tmp-project-page/cases.html` | The detailed run page for the dry runs. |
 | `tmp-project-page/select.html`, `select-tqdm.html` | The detailed selection page of the two runs, as static copies. |
-| `frontend/` | The frontend's own files (HTML, CSS, JavaScript) that the pages are made of, as of commit `3154eb22` of the branch `claude/parallel-absorb-frontend`. |
+| `frontend/` | The frontend's own files (HTML, CSS, JavaScript) that the pages are made of, as of commit `c4d8feae` of the branch `claude/parallel-absorb-frontend`. |
 | `recordings/` | What the two runs recorded: the run page's answers every two minutes, the function graphs, the review's plan, the selection the owner submitted and what the review's agent advised. Names of machines, accounts and paths are replaced. |
 
 ## What to look at
@@ -29,6 +29,7 @@ agent answers no message.
   agent really gave in that run.
 - **A capability's state** is one word on every page: Dropped, To rewrite, Frozen, Rewritten,
   Verified, Failed, Kept.
+- **The name.** "nanolize" is written in lowercase italics wherever a page shows it.
 
 The tqdm run was started with the Chinese page, so it wrote its capabilities' names and its notes in
 Chinese; on the English page they are shown in English, translated afterwards for this replay.

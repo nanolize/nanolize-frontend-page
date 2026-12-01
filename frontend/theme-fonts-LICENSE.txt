@@ -1,4 +1,4 @@
-The stylesheet theme-assets.css holds three fonts as data URLs. Their licenses follow.
+The stylesheet theme-assets.css holds three fonts as data URLs (the sans with its italic). Their licenses follow.
 
 ==============================================================================
 Source Serif 4 (@fontsource-variable/source-serif-4 5.3.1)

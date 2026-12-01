@@ -76,3 +76,8 @@ body::before {
 .nz-mark { display: inline-flex; align-items: center; gap: .42em; color: var(--ink); font-family: var(--sans); font-weight: 700;
   font-size: 18px; line-height: 1; letter-spacing: -.025em; white-space: nowrap; text-decoration: none; }
 .nz-sym { display: block; flex: none; width: 1.3em; height: 1.3em; background: var(--mark) center / contain no-repeat; }
+/* The project's name: "nanolize", in lowercase and in the sans's italic (the face the pages' text is set in), in
+   the lockup and wherever a page writes it as a word (wordmark.js puts each one of a page's text into .nz-word).
+   The italic is a face of its own (theme-assets.css): nothing here is slanted by the browser. In the lockup it
+   keeps the lockup's weight and size. */
+.nz-word { font-family: var(--sans); font-style: italic; text-transform: lowercase; }
