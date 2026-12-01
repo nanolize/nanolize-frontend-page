@@ -495,6 +495,8 @@ body.graph-expanded { overflow: hidden; }
 .advice-summary { font-size: var(--text-2); line-height: 1.5; }
 .advice-way small { font-family: var(--mono); font-size: var(--text-1); letter-spacing: var(--tracking-small); color: var(--ink-3); }
 .advice-way small.has-kept { color: var(--info-text); }
+/* What a way does not keep as the original's although the agent listed it: its files name code the way drops. */
+.advice-way small.advice-unkept { font-family: inherit; letter-spacing: 0; color: var(--warn-text); }
 .chat-panel h2 { font-size: var(--text-8); line-height: 1.25; }
 .chat-hint { font-size: var(--text-2); color: var(--ink-2); margin: -6px 0 0; }
 .chat-log { min-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--gray-1); border: 1px solid var(--line-2); border-radius: 12px; }

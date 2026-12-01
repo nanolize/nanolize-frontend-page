@@ -219,8 +219,12 @@
             if (destroyed) return false;
             // ``check``: the check in classes and counts, as the refusal carries it; the page says from it
             // which findings hold the submission back (mount's describeRefusal).
+            // ``names``: where kept code of the selection names code that it drops (the service's kept_names), which
+            // kept capability names which dropped ones, in ids; the page says that in its own words too.
             state.scope = {selection: fingerprint(value), message: message || "The scope check refuses this selection.",
-              check: refusal.scope_check && typeof refusal.scope_check === "object" ? refusal.scope_check : null};
+              check: refusal.scope_check && typeof refusal.scope_check === "object" ? refusal.scope_check : null,
+              names: Array.isArray(refusal.kept_names) ? refusal.kept_names.filter(item => item && typeof item === "object")
+                .map(item => ({capability: typeof item.capability === "string" ? item.capability : null, names: Array.isArray(item.names) ? item.names.filter(name => typeof name === "string") : []})) : null};
             state.error = ""; state.busy = false; emit();
             return false;
           }
@@ -307,7 +311,7 @@
         // none, and then none of this is shown). What holds the submission back is said in the page's own
         // words where the page can say it, from the classes and counts the refusal carries; the service's
         // sentence otherwise.
-        const held = typeof options.describeRefusal === "function" && blocked.check ? options.describeRefusal(blocked.check) : [];
+        const held = typeof options.describeRefusal === "function" && (blocked.check || (blocked.names && blocked.names.length)) ? options.describeRefusal(blocked.check, blocked.names || []) : [];
         if (held.length) {
           panel.append(element("p", "No job was started. This selection is held back for:"));
           const list = element("ul", null, "execution-holds");
@@ -433,8 +437,11 @@
         }
         const result = await send(chatUrl, body());
         history.push(question, {role: "assistant", text: String(result.reply || "")});
+        // (`unkept`: the capabilities the service took out of what the answer keeps as the original's, since their
+        // files name code that the selection drops, each with the capabilities it names: the page says so.)
         return {reply: String(result.reply || ""), selection: result.selection && typeof result.selection === "object" ? lists(result.selection) : null,
-          view: typeof result.view === "string" && result.view ? result.view : null};
+          view: typeof result.view === "string" && result.view ? result.view : null,
+          unkept: Array.isArray(result.unkept) ? result.unkept.filter(item => item && typeof item.capability === "string").map(item => ({capability: item.capability, names: Array.isArray(item.names) ? item.names.filter(name => typeof name === "string") : []})) : []};
       },
       async advice(selection, language = "en", again = false) {
         // (A run that gave no advice, and a service that refuses or cannot be reached, are an answer here: why not.)

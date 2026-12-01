@@ -135,6 +135,16 @@
     adviceHead.append(flipLabel, again);
     let advised = null, advising = false, adviceStarted = 0, adviceTick = 0;
     const waitingWords = () => "The agent is reading the repository… " + Math.round((Date.now() - adviceStarted) / 1000) + " s";
+    /* Capabilities the service did not keep as the original's although the agent listed them (review_chat: unkept):
+       their files name code that the selection drops, and kept code is never edited. In a few words, and in a sentence. */
+    const unkeptWords = listed => {
+      const items = (Array.isArray(listed) ? listed : []).filter(item => item && nodes.has(item.capability));
+      if (!items.length) return null;
+      const named = id => (nodes.get(id) || {}).label || id, some = ids => { const all = (ids || []).map(named); return all.slice(0, 3).join(", ") + (all.length > 3 ? " and " + (all.length - 3) + " more" : ""); };
+      return {short: "Not kept as the original’s: " + items.map(item => named(item.capability)).join(", "),
+        why: items.map(item => named(item.capability) + " names code of " + (some(item.names) || "what this selection drops")).join("; ")
+          + ". Kept code is never edited, so its files would name files that are not there: an author rewrites it for this selection instead."};
+    };
     function showAdvice() {
       again.hidden = !(flip.checked && advised && !advising);
       flip.disabled = advising;
@@ -151,6 +161,9 @@
         const card = element("button", {type: "button", class: "advice-way", "aria-pressed": String(globalThis.NanolizeCapabilityExecution.sameSelection(option.selection, now))});
         card.append(element("strong", {}, option.title), element("span", {class: "advice-when"}, option.when),
           element("span", {class: "advice-summary"}, option.summary), element("small", {class: option.held ? "has-kept" : ""}, counts));
+        // What the service took out of what this way keeps as the original's: its files name code the way drops.
+        const off = unkeptWords(option.unkept);
+        if (off) card.append(element("small", {class: "advice-unkept", title: off.why}, off.short));
         card.addEventListener("click", () => {
           if (applySelection(option.selection, "“" + option.title + "” is selected. Adjust it on the map before Submit.")) refreshWays();
         });
@@ -283,6 +296,13 @@
           } else {
             applied = update({locked: next.locked, excluded: next.excluded, carried: next.carried}, "The agent changed your selection. Confirm or adjust it in the chat.");
           }
+        }
+        // What the service took out of what the answer keeps as the original's is said, to the person and to the agent's next turn.
+        const off = unkeptWords(result.unkept);
+        if (off) {
+          const note = say("note", off.short + ". " + off.why, shown);
+          shown ||= note;
+          feedback += "\n[The page did not keep these as the original's: " + [...off.why].slice(0, 600).join("") + "]";
         }
         const unknownView = view != null && view !== "overview" && !nodes.has(view);
         if (unknownView) {
@@ -1845,7 +1865,14 @@
       executionController = globalThis.NanolizeCapabilityExecution.mount({config: payload.execution,
         getSelection: selectionPayload, button: $("submit-button"), panel: $("execution-panel"),
         // What a refusal of the service's scope check holds a submission back for, in the page's words.
-        describeRefusal: refused => graphView ? graphView.scopeHeld(graphView.scopeCheck({scope_check: refused})) : []});
+        // (and, where kept code names code the selection drops, which kept capability names what: the service's kept_names)
+        describeRefusal: (refused, names) => [...(refused && graphView ? graphView.scopeHeld(graphView.scopeCheck({scope_check: refused})) : []),
+          ...(names || []).map(item => {
+            const named = id => (nodes.get(id) || {}).label || id, all = (item.names || []).map(named);
+            const some = all.slice(0, 4).join(", ") + (all.length > 4 ? " and " + (all.length - 4) + " more" : "");
+            return item.capability == null ? "A file that is kept as the original’s names code of " + some + ", which this selection drops. Kept code is never edited: select what it names."
+              : "“" + named(item.capability) + "” is kept as the original’s and names code of " + some + ", which this selection drops. Kept code is never edited: stop keeping it (it is then rewritten for this selection), or select what it names.";
+          })]});
       // Only the loopback page has the chat route; a public review serves the same page without it.
       if (payload.execution.mode === "api" && ["127.0.0.1", "localhost"].includes(location.hostname)) mountChat();
       $("export-button").classList.remove("button-primary");

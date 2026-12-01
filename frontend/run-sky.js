@@ -21,7 +21,8 @@
      brightest thing of its own tuft; over, oa: a second, whiter ink laid on that line; halo: a soft band of light
      along it; name: the ink of its name. "cloud" is every capability before Submit (no states at all); "picked"
      and "unpicked" are the 2D tree's while a scope is chosen, and "held" there is one that is picked and kept as
-     the original's code. "kept" is such a capability once a job exists: it stays what it is. */
+     the original's code. "kept" is such a capability once a job exists: it stays what it is. A run's tree that
+     is laid flat keeps the looks it has in space, and shows what the selection left out as "unpicked". */
   const LOOKS = {
     cloud: {spot: "star", a: .95, g: 1, d: 1, line: "dim", la: .3, sat: "star", sa: .46, name: "dim"},
     dim: {spot: "dim", a: .5, g: .7, d: .3, line: "dim", la: .19, sat: "dim", sa: .2, name: "dim"},
@@ -997,6 +998,22 @@
   const SEATS = 10;                                   // the seats in a lot (the lots along a limb use six of them)
   const HEART = [1.3, .5];                           // a leaf's firm heart: its size in the leaf's radii, and its strength against the leaf's glow
   const EMPTY = {root: null, nodes: [], byId: bare(), relations: []};
+  /* Where the view turns a scene: the middle of its light seen from above, [x, z] in the layout's own units. A
+     capability counts once and a little more for each of its small stars (MASS), which are most of what a
+     crowded tuft shows. The layout turns a scene near its root, or round the middle of its footprint; a
+     selection that keeps one heavy limb and a far light one then stands to one side of the stage for most of
+     a turn. Round this point the body of the picture stays at the stage's middle whichever way it is turned. */
+  const MASS = .15;
+  function middleOf(lay, ids) {
+    let sum = 0, x = 0, z = 0;
+    for (const id of ids) {
+      const p = lay.pos[id];
+      if (!p) continue;
+      const w = 1 + MASS * ((lay.sats && lay.sats[id]) || []).length;
+      sum += w; x += w * p[0]; z += w * p[2];
+    }
+    return sum > 0 ? [x / sum, z / sum] : [0, 0];
+  }
   const signed = typeof WeakMap === "function" ? new WeakMap() : null;
   function sign(tree) {
     let key = signed && signed.get(tree);
@@ -1147,9 +1164,10 @@
       for (const rec of recs) rec.tw = -1;
       return true;
     }
-    // The scale and the middle at which a layout fills the stage whichever way it is turned.
-    function fitOf(lay, ids) {
+    // The scale and the middle at which a layout fills the stage whichever way it is turned round `mid`.
+    function fitOf(lay, ids, mid) {
       const aw = Math.max(40, W - pad.left - pad.right), ah = Math.max(40, H - pad.top - pad.bottom), ext = lay.extent > 0 ? lay.extent : 1;
+      const mx = mid ? mid[0] : 0, mz = mid ? mid[1] : 0;      // where the scene turns (middleOf)
       const ct = Math.cos(tilt), st = Math.sin(tilt);
       let wide = .08, up = .08, down = .08, low = 0, high = 0;
       for (const id of ids) {
@@ -1157,7 +1175,7 @@
         if (!p) continue;
         let halo = .02 * ext;
         for (const s of (lay.sats && lay.sats[id]) || []) halo = Math.max(halo, Math.hypot(s[0] - p[0], s[1] - p[1], s[2] - p[2]));
-        const x = p[0] / ext, y = p[1] / ext, z = p[2] / ext;
+        const x = (p[0] - mx) / ext, y = p[1] / ext, z = (p[2] - mz) / ext;
         halo /= ext; low = Math.min(low, y - halo); high = Math.max(high, y + halo);
         for (let j = 0; j < 16; j++) {
           const a = j * TAU / 16, c = Math.cos(a), s = Math.sin(a), xr = x * c + z * s, zr = -x * s + z * c;
@@ -1361,10 +1379,10 @@
       let flat = null, scale = 1;
       if (three) {
         const lay = keep ? cached("kept", treeKey + "\n" + keptKey, () => lay3(t, {seed: scene.seed, keep, aspect, cap: opt.cap})) : full;
-        shape = {lay, ids: kin.ids, key: treeKey};
+        shape = {lay, ids: kin.ids, key: treeKey, mid: middleOf(lay, kin.ids)};
         if (ghosts) scale = cached("scale", treeKey + "\n" + keptKey, () => scaleOf(full, lay, kin)) / (full.extent > 0 ? full.extent : 1);
       } else {
-        if (!shape || shape.key !== treeKey) shape = {lay: full, ids: t.nodes.map(node => node.id), key: treeKey};
+        if (!shape || shape.key !== treeKey) { const all = t.nodes.map(node => node.id); shape = {lay: full, ids: all, key: treeKey, mid: middleOf(full, all)}; }
         flat = lay2(t, {width: Math.max(40, W - pad.left - pad.right), height: Math.max(0, H - pad.top - pad.bottom), collapsed: scene.collapsed, measure: opt.measure});
         plan = flat;
         for (const link of flat.links || []) flatUp[link[1]] = link[0];
@@ -1374,6 +1392,10 @@
       scrollMax = three ? scrollMax : Math.max(0, flatTall - Math.max(0, H - pad.top - pad.bottom));
       scroll = clamp(scroll, 0, scrollMax);
       const share = three ? quota(t, keep, opt.cap) : null, ext = shape.lay.extent > 0 ? shape.lay.extent : 1, next = [];
+      /* Every place in space is counted from where the scene turns (shape.mid): the kept tree, and with it the
+         dust round it, which is placed by the whole tree's layout and moves as far. */
+      const midX = shape.mid[0] / ext, midZ = shape.mid[1] / ext, fullExt = full.extent > 0 ? full.extent : 1;
+      const dusty = (id, into) => { dustPlace(full, id, into); into[WX] -= shape.mid[0] / fullExt; into[WZ] -= shape.mid[1] / fullExt; };
       // In a run's tree in space, what each capability that was left out waits for before it goes out (see REST).
       const waits = three && keep && scene.states ? cached("rest", treeKey + "\n" + keptKey, () => tipsOf(t, full, shape.lay, keep, kin)) : null;
       const leavesAll = t.root != null && t.byId[t.root] ? t.byId[t.root].weight : 1;
@@ -1399,16 +1421,16 @@
              (which came before it in the list and has its place: kept, or a ghost itself), so that the ghosts hang
              on the kept tree as they hung on the whole one. */
           const above = !p && ghosts && node.parent != null ? recOf[node.parent] : null, q = above ? full.pos[id] : null, qa = above ? full.pos[node.parent] : null;
-          if (p) { v1[WX] = p[0] / ext; v1[WY] = p[1] / ext; v1[WZ] = p[2] / ext; shell(rec, shape.lay, id, share[id] || 0); }
+          if (p) { v1[WX] = p[0] / ext - midX; v1[WY] = p[1] / ext; v1[WZ] = p[2] / ext - midZ; shell(rec, shape.lay, id, share[id] || 0); }
           else if (q && qa) { v1[WX] = above.v1[WX] + (q[0] - qa[0]) * scale; v1[WY] = above.v1[WY] + (q[1] - qa[1]) * scale; v1[WZ] = above.v1[WZ] + (q[2] - qa[2]) * scale; shell(rec, full, id, 0); }
-          else { dustPlace(full, id, v1); shell(rec, full, id, 0); }
+          else { dusty(id, v1); shell(rec, full, id, 0); }
           v1[IN] = p ? 1 : 0; v1[GH] = !p && q && qa ? 1 : 0;
           rec.up = kin.up[id] == null ? null : kin.up[id];
           rec.via = !p && node.parent != null && t.byId[node.parent] ? node.parent : null;      // where a ghost's hairline goes: its parent in the tree
           const due = !p && waits ? waits[id] : null;
           rec.by = due ? due[0] : null; rec.wait = due ? due[1] * REST.wait : 0;
         } else {
-          if (fresh) { const q = shape.lay.pos[id]; if (q) { v1[WX] = q[0] / ext; v1[WY] = q[1] / ext; v1[WZ] = q[2] / ext; } else dustPlace(full, id, v1); }
+          if (fresh) { const q = shape.lay.pos[id]; if (q) { v1[WX] = q[0] / ext - midX; v1[WY] = q[1] / ext; v1[WZ] = q[2] / ext - midZ; } else dusty(id, v1); }
           let at = flat.pos[id], seat = node;
           for (let steps = 0; !at && seat && seat.parent != null && steps < t.nodes.length; steps++) { seat = t.byId[seat.parent]; at = seat && flat.pos[seat.id]; }
           v1[FX] = at ? at[0] : 0; v1[FY] = at ? at[1] : 0; v1[SH] = flat.pos[id] ? 1 : 0; v1[IN] = 1; v1[GH] = 0;
@@ -1445,7 +1467,7 @@
       rels = (t.relations || []).length > 420 ? t.relations.filter((_, i) => i % Math.ceil(t.relations.length / 420) === 0) : (t.relations || []);
       // A handful of capabilities are seen from higher up, so the ring of leaves round the root is an open figure.
       over = TINY_TILT * Math.PI / 180 * clamp((9 - shape.ids.length) / 3, 0, 1); tilt = lean + over;
-      fit1 = fitOf(shape.lay, shape.ids);
+      fit1 = fitOf(shape.lay, shape.ids, shape.mid);
       m0 = mNow; m1 = three ? 0 : 1; cel = null;
       geo = {t0: T, dur: instant || first || calm() ? 0 : DUR};
       if (!geo.dur) { fit0 = fit1; m0 = m1; }
@@ -1465,12 +1487,14 @@
       return true;
     }
     /* Each record's look from the states: the white cloud with none, the two looks of a choice in the flat tree.
+       A run's tree laid flat (states and the mode "2d") shows every capability in its row in the look it has in
+       space; what the selection left out has a row too, and is as faint there as a row that is not ticked.
        A capability the states have no entry for shows what its children show: the least advanced of them (those
        out of scope aside), and a failure whenever one of them failed, since a failure always shows. So the made-up
        root above several roots, which the page knows nothing of, is green when the tree under it is. It gets no
        ring: a group does not repeat its leaves'. An entry the page does give is never overruled. */
     function dress(instant) {
-      const s = scene.states, choosing = scene.mode === "2d" && !s && scene.keep, quick = instant || calm(), known = bare();
+      const s = scene.states, flat = scene.mode === "2d", choosing = flat && !s && scene.keep, quick = instant || calm(), known = bare();
       const shows = id => {
         if (id in known) return known[id];
         const entry = stateOf(id), state = entry && entry.state, node = scene.tree.byId[id];
@@ -1498,14 +1522,14 @@
           else { rec.d0 = now; rec.dir = goal ? 1 : -1; rec.dt = T + (goal ? rec.wait : 0); }
         }
         const entry = stateOf(rec.id), state = s ? shows(rec.id) : "";
-        const look = !s ? (choosing ? (scene.keep.has(rec.id) ? (scene.held && scene.held.has(rec.id) ? "held" : "picked") : "unpicked") : "cloud") : state === "out" ? "dim" : state;
+        const look = !s ? (choosing ? (scene.keep.has(rec.id) ? (scene.held && scene.held.has(rec.id) ? "held" : "picked") : "unpicked") : "cloud") : state === "out" ? (flat ? "unpicked" : "dim") : state;
         const gap = s && entry && entry.gap ? 1 : 0, live = s && entry && entry.live ? 1 : 0;
         if (look === rec.lookB && gap === rec.gap1 && live === rec.live1) { rec.fresh = false; continue; }
         const mix = mixOf(rec);
         if (mix >= .5 || !rec.lookA) rec.lookA = rec.lookB || look;
         rec.gap0 = lerp(rec.gap0, rec.gap1, mix); rec.live0 = lerp(rec.live0, rec.live1, mix);
         rec.lookB = look; rec.gap1 = gap; rec.live1 = live;
-        rec.ld = scene.mode === "2d" ? .3 : LOOK_DUR;
+        rec.ld = flat && !s ? .3 : LOOK_DUR;
         rec.lt = quick || rec.fresh ? -1e9 : T;
         if (quick || rec.fresh) { rec.lookA = look; rec.gap0 = gap; rec.live0 = live; }
         rec.fresh = false;
@@ -1901,6 +1925,24 @@
         }
         for (const rec of recs) { if (!rec.want) { rec.name = 0; rec.old = null; } rec.want = false; }
       }
+      /* The flat tree ends where its stage ends. What its layout puts past the stage's foot (a tree taller than
+         the stage, until it is scrolled there) and what is scrolled past its head is taken away again, with a
+         short fade: the page writes its own words there (the selection's controls, the sky's own, the line at the
+         foot), and no row's point of light or line shows under them without its name. Not in space, where the
+         sky goes on under the bars. */
+      if (m > .02) {
+        const head = pad.top - 6, foot = H - pad.bottom + 6, soft = 16;
+        ctx.globalCompositeOperation = "destination-out"; ctx.globalAlpha = Math.min(1, m);
+        const band = (y0, y1, solid) => {
+          const made = !solid && typeof ctx.createLinearGradient === "function" ? ctx.createLinearGradient(0, y0, 0, y1) : null;
+          if (made && typeof made.addColorStop === "function") {      // (a canvas that makes no gradient gets the band whole)
+            made.addColorStop(0, y0 < head ? "rgba(0,0,0,1)" : "rgba(0,0,0,0)"); made.addColorStop(1, y0 < head ? "rgba(0,0,0,0)" : "rgba(0,0,0,1)");
+          }
+          ctx.fillStyle = made && typeof made.addColorStop === "function" ? made : "#000"; ctx.fillRect(0, y0, W, Math.max(0, y1 - y0));
+        };
+        if (head > soft) { band(0, head - soft, true); band(head - soft, head, false); }
+        if (foot < H) { band(foot, Math.min(H, foot + soft), false); if (foot + soft < H) band(foot + soft, H, true); }
+      }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
       if (cel && T - cel.t0 > CEL + 1.8) cel = null;
 
@@ -2049,7 +2091,8 @@
     const view = {
       /* Moves from what is shown to this scene. A field left out stays as it was; null clears one. tree: what tree()
          returns; states: the Map of run-progress.js (or none: the white cloud); mode "3d" | "2d"; keep: a Set of
-         ids, the capabilities laid out in space, and in the flat tree the ones chosen; held: a Set of ids, of the
+         ids, the capabilities laid out in space, and in the flat tree the ones chosen (a flat tree with states
+         shows each capability in its state's look instead: a run's tree laid flat); held: a Set of ids, of the
          chosen ones those kept as the original's code (the flat tree draws them in the look "held"); collapsed: a Set of group
          ids shut in the flat tree, obeyed as given even when empty (null or left out from the start: the layout
          folds what it must for the tree to fit the stage, and state().collapsed tells which); seed; pad; inset ({top,

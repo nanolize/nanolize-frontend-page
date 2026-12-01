@@ -92,6 +92,10 @@
     "{n} verified": "{n} 个已验证", "{n} failed": "{n} 个未通过", "{n} rewritten": "{n} 个已重写", "{n} frozen": "{n} 个已冻结",
     "{n} to rewrite": "{n} 个待重写", "{n} cannot be verified": "{n} 个无法验证", "Code, with all under it": "代码（含下属）",
     "Static": "静止", "Stop the sky from turning": "让星空停止旋转", "Let the sky turn again": "让星空继续旋转",
+    "Lay the sky flat: the tree of the selection, every capability in the color of how far it is": "平铺成 2D 功能图：和选择范围时同一棵树，每个能力按进度着色",
+    "Back to the sky in space": "回到 3D 星空", "The sky in space, or flat as a tree": "3D 星空或 2D 功能图",
+    "Point at a capability to read about it here: what it is, how far it is, its tests, and who works on it now.": "把指针移到某个能力上，这里会显示它的说明：它是什么、进度到哪一步、测试情况，以及现在谁在处理它。",
+    "{name}: {state}": "{name}：{state}",
     "Find a capability": "查找能力", "{n} found": "找到 {n} 个", "none found": "没有找到", "Whole tree": "整棵树",
     "Point here to see what the selection dropped; click to keep it shown": "指向这里可以看到丢弃的部分；点击可保持显示",
     "{n}% of the code selected": "选中 {n}% 的代码", "A lock: the box takes no click. Point at the row to read why.": "带锁的行不能取消勾选，指向它可以看到原因。",
@@ -170,6 +174,15 @@
       "没有应用：agent 思考期间页面上的选择已经改过。如果仍然需要，请再问一次。",
     "Not applied: {why}": "没有应用：{why}", "Ask the agent…": "问 agent，或让它帮你选…", "Send": "发送",
     "The agent's advice": "agent 的建议", "Message to the agent": "给 agent 的消息",
+    "Not kept: {names}": "没有保留：{names}",
+    "“{name}” is kept as the original's and names code of {names}, which this selection drops. Kept code is never edited: take its mark off (it is then rewritten for this selection), or select what it names.":
+      "“{name}”被标为保留，但它的代码里写着 {names} 的代码，而这个选择丢弃了它们。保留的代码不会被任何人修改：请去掉它的保留标记（它会随这个选择重写），或者把它指向的能力选回来。",
+    "A file that is kept as the original's names code of {names}, which this selection drops. Kept code is never edited: select what it names.":
+      "有一个保留的文件里写着 {names} 的代码，而这个选择丢弃了它们。保留的代码不会被任何人修改：请把它指向的能力选回来。",
+    "{name} names code of {names}": "{name} 的代码里写着 {names} 的代码",
+    "{name} names code this selection drops": "{name} 的代码里写着这个选择丢弃的代码",
+    "Kept code is never edited, so its files would name files that are not there: it is rewritten for this selection instead.": "保留的代码不会被任何人修改，所以它会指向不存在的文件：这部分改为随这个选择重写。",
+    "; ": "；",
   };
   let locale = "en";
   function setLocale(value) { locale = value === "zh-CN" ? "zh-CN" : "en"; return locale; }
@@ -681,6 +694,10 @@
     let opening = 0, openingTimer = 0;   // the selection's opening: 0 not begun, 1 the map is shown, 2 over
     let query = "", hits = [], hitAt = -1, ghostly = false;   // the search: what is looked for, the capabilities found, the one gone to; whether the left-out are shown
     let countsKey = "", pointed = null, stuck = null, litKey = "";   // the legend: the count under the pointer, the one clicked, what the sky is told
+    /* A run's tree laid flat ("2D" at the sky's corner): whether its reader asked for it (also ?flat=1), whether the
+       page shows it now, the tree its rows were made for, and what the legend picks out among them. */
+    let flatWanted = params.get("flat") === "1", flatOn = false, flatOf = null, picked = null;
+    const flatShown = () => shown === "select" || flatOn;
     // The page's clock: a replay answers for the moment it shows (as on the run page).
     const clock = () => typeof win.NANOLIZE_CLOCK === "function" ? win.NANOLIZE_CLOCK() : Date.now();
     const rows = new Map();
@@ -724,10 +741,10 @@
        not in (the foot for one in the upper half, the head for one in the lower half), so the rows after a row
        that was ticked stay free. */
     function cardPlace(id, x, y, w, t) {
-      const g = geometry(), select = shown === "select", row = select ? laid.get(id) || null : null, head = select ? whole($("select").offsetHeight) : 0;
+      const g = geometry(), select = flatShown(), row = select ? laid.get(id) || null : null, head = shown === "select" ? whole($("select").offsetHeight) : 0;
       // (In space the card stands clear of the line at the foot of the sky, and of a delivery's facts over it: what
       // the run does now, and what it came to, stay readable.)
-      const foot = select ? 0 : (!$("line").hidden ? whole($("line").offsetHeight) + 28 : 0) + (!$("facts").hidden ? whole($("facts").offsetHeight) + 16 : 0);
+      const foot = shown === "select" ? 0 : (!$("line").hidden ? whole($("line").offsetHeight) + 28 : 0) + (!$("facts").hidden ? whole($("facts").offsetHeight) + 16 : 0);
       const top0 = head + 8, low = Math.max(top0, g.tall - t - 8 - foot);
       if (select && g.wide >= SIDE.least) {
         const panel = choice ? record(choice.head).panel : null, aid = choice ? record(choice.head).helper : null;
@@ -747,7 +764,7 @@
     function showCard(id, x, y) {
       const card = $("card"), known = id != null && trees.tree && trees.tree.byId[id] && !trees.tree.byId[id].synthetic;
       const told = known ? attempt(() => cardOf(id, {scene: shown, caps: trees.caps, nodes: trees.nodes, states, choice: shown === "select" ? choice : null}, m), null) : null;
-      const idle = !told && shown === "select" && geometry().wide >= SIDE.least;
+      const idle = !told && flatShown() && geometry().wide >= SIDE.least;
       cardId = told ? id : null;
       card.classList.toggle("idle", idle);
       if (!told && !idle) { card.hidden = true; card.classList.toggle("docked", false); return; }
@@ -757,7 +774,8 @@
         fillWith(card, h("b", "ov-card-title", told.title), told.description ? h("p", "ov-card-text", told.description) : null,
           h("p", "ov-card-state t-" + (told.tone || "none"), h("i", "ov-dot"), told.state), told.rows.length ? facts : null,
           told.now ? h("p", "ov-card-now", h("span", "", T("Now")), told.now) : null, told.lock ? h("p", "ov-card-lock", h("i", "ov-lock"), told.lock) : null);
-      } else fillWith(card, h("p", "ov-card-hint", T("Point at a capability to read about it here: what it is, how large it is, whether it is selected, and why a tick box takes no click.")));
+      } else fillWith(card, h("p", "ov-card-hint", shown === "select" ? T("Point at a capability to read about it here: what it is, how large it is, whether it is selected, and why a tick box takes no click.")
+        : T("Point at a capability to read about it here: what it is, how far it is, its tests, and who works on it now.")));
       card.hidden = false;
       const at = cardPlace(id, x, y, whole(card.offsetWidth) || 300, whole(card.offsetHeight) || 180);
       card.classList.toggle("sheet", at.sheet);
@@ -765,7 +783,7 @@
       card.style.left = at.left + "px";
       card.style.top = at.top + "px";
       // In its column the card ends where the stage ends, whatever stands over it.
-      card.style.maxHeight = at.docked ? Math.max(60, geometry().tall - at.top - 8) + "px" : "";
+      card.style.maxHeight = at.docked ? Math.max(60, geometry().tall - at.top - 8 - (shown === "select" ? 0 : whole($("facts").hidden ? 0 : $("facts").offsetHeight + 16))) + "px" : "";
     }
     sky.on("hover", told => showCard(told && told.id, record(told).x || 0, record(told).y || 0));
     doc.addEventListener("keydown", event => { if (event.key === "Escape") { sky.focus(null); showCard(null); if (typeof sky.frameOn === "function") sky.frameOn(null); if (stuck) { stuck = null; light(); } } });
@@ -815,11 +833,11 @@
     }
     const setVar = (node, name, value) => { if (typeof node.style.setProperty === "function") node.style.setProperty(name, value); else node.style[name] = value; };
     // The element of a row that takes the keyboard: its tick box, or the row itself where the box takes no click.
-    const focusOf = row => row.box.disabled ? row.el : row.box;
+    const focusOf = row => row.box && !row.box.disabled ? row.box : row.el;
     function place() {
       const layer = $("rows"), holder = $("tree"), more = $("more");
-      if (shown !== "select") { more.hidden = true; return; }
-      const flat = typeof sky.flat === "function" ? sky.flat() : null, g = geometry(), head = whole($("select").offsetHeight);
+      if (!flatShown()) { more.hidden = true; return; }
+      const flat = typeof sky.flat === "function" ? sky.flat() : null, g = geometry(), head = shown === "select" ? whole($("select").offsetHeight) : FLAT_HEAD - 14;
       holder.classList.toggle("on", Boolean(flat) && (sky.state().morph ?? 1) > .98);
       holder.style.top = head + "px";
       laid = new Map(flat ? flat.rows.map(row => [row.id, row]) : []);
@@ -847,7 +865,7 @@
         ordered = flat.rows.map(row => row.id).filter(id => rows.has(id));
         layer.replaceChildren(...ordered.map(id => rows.get(id).el), ...[...rows].filter(([id]) => !placed.has(id)).map(([, row]) => row.el));
         if (active && typeof active.focus === "function" && attempt(() => layer.contains(active), false)) attempt(() => active.focus({preventScroll: true}), null);
-        syncRows();
+        if (shown === "select") syncRows(); else syncFlat();
       }
       /* What is written and takes no tick: the caption of a group that runs on into the next column, and the
          project's name where the plan has several roots (the sky hangs them from one made-up root, which is no
@@ -955,7 +973,7 @@
     }
     // Brings a row onto the stage when the keyboard reaches one that is under a bar.
     function reveal(id) {
-      const at = laid.get(id), g = geometry(), head = whole($("select").offsetHeight);
+      const at = laid.get(id), g = geometry(), head = shown === "select" ? whole($("select").offsetHeight) : FLAT_HEAD - 8;
       if (!at) return;
       const top = g.dy + head + 8, low = g.dy + g.tall - 8;
       if (at.y < top) sky.scroll(sky.scroll() - (top - at.y));
@@ -963,6 +981,7 @@
     }
     function buildSelect() {
       const tree = treeNow(), layer = $("rows");
+      flatOf = null;      // the rows are the selection's from here on
       choice = chooser(plan, m); choiceOf = plan; said = "";
       rows.clear(); laid = new Map(); orderKey = ""; captionKey = ""; ordered = [];
       const had = opened.get(digestOf()) || recall(digestOf(), tree);
@@ -1067,7 +1086,8 @@
         controller = m.execution.mount({config: {mode: "api", submit_url: plan.submit_url, operation_contract_digest: plan.operation_contract_digest,
           review_id: plan.review_id}, getSelection: () => choice.payload(), button: head.submit, panel: head.panel,
           // What a refusal of the service's scope check holds a submission back for, in the selection page's words.
-          describeRefusal: refused => m.graph ? m.graph.scopeHeld(m.graph.scopeCheck({scope_check: refused})) : [],
+          // (and, where kept code names code the selection drops, which kept capability names what: heldNames)
+          describeRefusal: (refused, names) => [...(refused && m.graph ? m.graph.scopeHeld(m.graph.scopeCheck({scope_check: refused})) : []), ...heldNames(names)],
           fetch: (...args) => win.fetch(...args), location: opt.location || win.location, storage: opt.storage, crypto: opt.crypto || win.crypto});
         // execution.js writes its button and its panel in English: they are put in the page's language where it has the words.
         const localize = node => {
@@ -1135,6 +1155,28 @@
       if (answer.status === "done") helper.advice = answer; else helper.error = words(answer.error);
       drawAgent(); draw();
     }
+    /* What holds a Submit back where kept code names code the selection drops (the service's kept_names: which kept
+       capability names which dropped ones), a sentence for each kept capability, in the page's language. */
+    function heldNames(names) {
+      const named = id => words(record(trees.caps.get(id)).label) || String(id);
+      const some = ids => { const all = list(ids).map(named); return [...all.slice(0, 4), all.length > 4 ? T("+{n} more", {n: all.length - 4}) : ""].filter(Boolean).join(T(", ")); };
+      return list(names).map(item => item.capability == null
+        ? T("A file that is kept as the original's names code of {names}, which this selection drops. Kept code is never edited: select what it names.", {names: some(item.names)})
+        : T("“{name}” is kept as the original's and names code of {names}, which this selection drops. Kept code is never edited: take its mark off (it is then rewritten for this selection), or select what it names.",
+          {name: named(item.capability), names: some(item.names)}));
+    }
+    /* Capabilities the service did not keep as the original's although the agent listed them (review_chat: unkept):
+       their files name code that the selection drops, and kept code is never edited. In a few words, and why. */
+    function unkeptWords(listed) {
+      const items = list(listed).filter(item => item && trees.caps.has(item.capability));
+      if (!items.length) return null;
+      const named = id => words(record(trees.caps.get(id)).label) || String(id);
+      const some = ids => { const all = list(ids).map(named); return [...all.slice(0, 3), all.length > 3 ? T("+{n} more", {n: all.length - 3}) : ""].filter(Boolean).join(T(", ")); };
+      return {short: T("Not kept: {names}", {names: items.map(item => named(item.capability)).join(T(", "))}),
+        why: items.map(item => list(item.names).length ? T("{name} names code of {names}", {name: named(item.capability), names: some(item.names)})
+          : T("{name} names code this selection drops", {name: named(item.capability)})).join(T("; ")) + (locale === "zh-CN" ? "。" : ". ")
+          + T("Kept code is never edited, so its files would name files that are not there: it is rewritten for this selection instead.")};
+    }
     // A whole selection of the agent's in the place of the page's: the planner's rules hold, and say why not.
     function take(selection, saying) {
       let refused = "";
@@ -1153,6 +1195,9 @@
           if (!same(choice.selection(), sent)) helper.note = T("Not applied: the selection was changed on the page while the agent was thinking. Ask again if you still want the change.");
           else { const refused = take(answer.selection, () => T("The agent changed the selection. Adjust it in the tree before Submit.")); if (refused) helper.note = T("Not applied: {why}", {why: refused}); }
         }
+        // What the service did not keep as the original's although the agent listed it, and why.
+        const off = unkeptWords(answer.unkept);
+        if (off) helper.note = [helper.note, off.short + (locale === "zh-CN" ? "。" : ". ") + off.why].filter(Boolean).join(" ");
         if (answer.view && trees.tree && trees.tree.byId[answer.view]) { reveal(answer.view); sky.focus(answer.view); }
         return true;
       } catch (error) { helper.error = String((error && error.message) || error); return false; }
@@ -1185,7 +1230,10 @@
         for (const option of list(helper.advice.options)) {
           const counts = [T("Selects {kept} of {of}", {kept: whole(option.kept), of: whole(option.of)}), typeof option.share === "number" ? T("{n}% of the code", {n: whole(option.share)}) : "",
             whole(option.held) ? T("{n} kept", {n: whole(option.held)}) : ""].filter(Boolean).join(" · ");
-          const way = h("button", "ov-way", h("b", "", words(option.title)), h("span", "ov-way-when", words(option.when)), h("small", whole(option.held) ? "held" : "", counts));
+          // (What the service took out of what the way keeps as the original's, since its files name code the way drops.)
+          const off = unkeptWords(option.unkept), lost = off ? h("small", "unkept", off.short) : null;
+          if (lost) lost.title = off.why;
+          const way = h("button", "ov-way", h("b", "", words(option.title)), h("span", "ov-way-when", words(option.when)), h("small", whole(option.held) ? "held" : "", counts), lost);
           way.type = "button"; way.title = words(option.summary);
           way.setAttribute("aria-pressed", String(same(option.selection, now)));
           way.addEventListener("click", () => { helper.note = ""; helper.said = false; const refused = take(option.selection, () => T("“{title}” is selected. Adjust it in the tree before Submit.", {title: words(option.title)}));
@@ -1217,6 +1265,86 @@
       attempt(() => { panel.scrollTop = helper.said ? whole(panel.scrollHeight) : read; }, null);
       if (writing && !line.disabled) attempt(() => line.focus({preventScroll: true}), null);
     }
+    /* ---- A run's tree laid flat: the selection's tree with nothing to tick ----
+       The sky's corner has one button, "3D | 2D". In 2D the sky lays the run's tree flat with the move it makes for
+       the selection, and back: the same outline, the same folds (kept for the plan, so the tree stands as its owner
+       left it), every capability of the plan in its row, what the selection dropped included. Where the selection
+       has the tick box the sky draws the capability's own point of light, in the look it has in space; the name is
+       in that look's ink, and a row somebody works on right now says what is done there (the run page's word). The
+       card stands in the column at the tree's side, as it does for the selection. */
+    const FLAT_HEAD = 56;      // the room the sky's own controls take at the head of the stage, px
+    function buildFlat(tree) {
+      rows.clear(); laid = new Map(); orderKey = ""; captionKey = ""; ordered = [];
+      const had = opened.get(digestOf()) || recall(digestOf(), tree);
+      folds = had ? new Set(had) : null; touched = Boolean(had);
+      const made = [];
+      for (const node of tree.nodes) {
+        if (node.synthetic) continue;
+        const named = words(node.label) || String(node.id), top = node.id === tree.root;
+        const name = h("span", "ov-name", named), tag = h("span", "ov-tag"), mark = node.leaf ? null : h("button", "ov-fold"), total = node.leaf ? null : h("span", "ov-count");
+        const el = h("div", "ov-row run" + (node.leaf ? "" : " group") + (top ? " root" : !node.leaf && node.depth <= 1 ? " top" : ""), h("i", "ov-star"), name, mark, total, tag);
+        tag.hidden = true; el.hidden = true;
+        el.dataset.capability = String(node.id);
+        el.setAttribute("tabindex", "0");
+        if (mark) {
+          mark.type = "button";
+          mark.setAttribute("tabindex", "-1");      // the row is one stop of the keyboard
+          el.addEventListener("click", event => { if (event && typeof event.preventDefault === "function") event.preventDefault(); fold(node.id); });
+        }
+        // The keyboard on a row, as in the selection: Enter opens or shuts a group, the arrows open, shut and walk.
+        el.addEventListener("keydown", event => {
+          const key = event.key, stop = () => { if (typeof event.preventDefault === "function") event.preventDefault(); };
+          const shut = Boolean(mark) && (laid.get(node.id) ? laid.get(node.id).folded === true : Boolean(folds && folds.has(node.id)));
+          if (mark && (key === "Enter" || (key === "ArrowRight" && shut) || (key === "ArrowLeft" && !shut))) { stop(); fold(node.id, key === "Enter" ? !shut : key === "ArrowLeft"); }
+          else if (key === "ArrowDown" || key === "ArrowUp") {
+            const next = rows.get(ordered[ordered.indexOf(node.id) + (key === "ArrowDown" ? 1 : -1)]);
+            stop();
+            if (next) attempt(() => focusOf(next).focus(), null);
+          }
+        });
+        const near = () => sky.focus(node.id), away = () => sky.focus(null);
+        el.addEventListener("mouseenter", near); el.addEventListener("mouseleave", away);
+        el.addEventListener("focusin", () => { reveal(node.id); near(); });
+        el.addEventListener("focusout", away);
+        rows.set(node.id, {el, fold: mark, count: total, name: named, tag});
+        made.push(el);
+      }
+      $("rows").replaceChildren(...made);
+      $("captions").replaceChildren();
+      flatOf = tree;
+    }
+    function dropFlat() {
+      if (!flatOf) return;
+      flatOf = null; rows.clear(); laid = new Map(); folds = null; touched = false; orderKey = ""; captionKey = ""; ordered = [];
+      $("rows").replaceChildren(); $("captions").replaceChildren(); $("tree").classList.toggle("on", false);
+      $("more").hidden = true;
+    }
+    /* Each row of the run's flat tree as the run stands: its state (the sky draws its point in that look; the name
+       takes the look's ink), what is done on it right now, and whether a search or a count of the legend picks it out. */
+    function syncFlat() {
+      if (!flatOf) return;
+      const wanted = query && hits.length ? new Set(hits) : null, lit = wanted ? null : picked;
+      for (const [id, row] of rows) {
+        const entry = states && typeof states.get === "function" ? states.get(id) || null : null;
+        const state = !states ? "cloud" : entry && Object.hasOwn(STATE_WORDS, entry.state) ? entry.state : "dim";
+        row.el.dataset.state = state;
+        // What somebody does on it now, in the run page's word for it (whose job it is is on the card): of the
+        // marks of the sessions that run, each word once.
+        const doing = entry ? [...new Set(list(entry.live).filter(mark => mark && mark.look === "running").map(mark => words(mark.word).split(" · ").pop()).filter(Boolean))].join(" · ") : "";
+        if (row.tag.textContent !== doing) row.tag.textContent = doing;
+        row.tag.hidden = !doing;
+        const stateWords = states ? T(STATE_WORDS[state]) + (entry && entry.gap ? " · " + T("cannot be fully verified") : "") : T("Mapped, not chosen yet");
+        row.el.setAttribute("aria-label", T("{name}: {state}", {name: row.name, state: [stateWords, doing].filter(Boolean).join(" · ")}));
+        if (row.fold) {
+          const at = laid.get(id), shut = at ? at.folded === true : Boolean(folds && folds.has(id));
+          row.fold.setAttribute("aria-expanded", String(!shut));
+          row.fold.setAttribute("aria-label", shut ? T("Show what is under {name}", {name: row.name}) : T("Hide what is under {name}", {name: row.name}));
+          row.el.classList.toggle("shut", shut);
+        }
+        row.el.classList.toggle("hit", Boolean(wanted) && wanted.has(id));
+        row.el.classList.toggle("miss", wanted ? !wanted.has(id) : Boolean(lit) && !lit.has(id));
+      }
+    }
     function dropSelect() {
       if (controller) controller.destroy();
       if (watched && choice && record(choice.head).panel) attempt(() => watched.unobserve(choice.head.panel), null);
@@ -1228,13 +1356,13 @@
     // The wheel over a row moves the tree as it does over the canvas, and so does a finger that drags one. A
     // finger that dragged did not tap: the click that would follow ticks nothing.
     const holder = $("tree");
-    holder.addEventListener("wheel", event => { if (shown === "select") sky.scroll(sky.scroll() + event.deltaY * (event.deltaMode === 1 ? 16 : 1)); }, {passive: true});
+    holder.addEventListener("wheel", event => { if (flatShown()) sky.scroll(sky.scroll() + event.deltaY * (event.deltaMode === 1 ? 16 : 1)); }, {passive: true});
     let held = null, dragged = false;
     holder.addEventListener("pointerdown", event => { dragged = false; held = event.pointerType === "touch" ? {y: event.clientY, scroll: sky.scroll()} : null; });
     holder.addEventListener("pointermove", event => { if (held && Math.abs(event.clientY - held.y) > 6) { dragged = true; sky.scroll(held.scroll - (event.clientY - held.y)); } });
     for (const name of ["pointerup", "pointercancel"]) holder.addEventListener(name, () => { held = null; });
     holder.addEventListener("click", event => { if (dragged) { dragged = false; event.preventDefault(); event.stopPropagation(); } }, true);
-    $("more").addEventListener("click", () => { if (shown === "select") sky.scroll(sky.scroll() + Math.max(120, geometry().tall * .7)); });
+    $("more").addEventListener("click", () => { if (flatShown()) sky.scroll(sky.scroll() + Math.max(120, geometry().tall * .7)); });
 
     /* ---- The list of capabilities: every one with its state and its tests, as a table ---- */
     function renderList() {
@@ -1282,6 +1410,17 @@
       if (trees.tree.root != null) out.add(trees.tree.root);
       return out;
     }
+    /* What the selection dropped, with the groups over it, or null: in the run's flat tree those have rows of their
+       own, and the count of what was selected picks them out there (in space it shows them as ghosts). */
+    function dropped() {
+      if (!states || !trees.tree) return null;
+      const out = new Set();
+      for (const [id, entry] of states) if (entry && entry.state === "out") out.add(id);
+      if (!out.size) return null;
+      for (const id of [...out]) for (let up = record(trees.tree.byId[id]).parent, steps = 0; up != null && steps < 64; up = record(trees.tree.byId[up]).parent, steps++) out.add(up);
+      if (trees.tree.root != null) out.add(trees.tree.root);
+      return out;
+    }
     /* The capabilities a search finds, with the groups over them, or null (nothing is looked for, or nothing found). */
     function sought() {
       if (!query || !hits.length || !trees.tree) return null;
@@ -1295,21 +1434,24 @@
        at their places; so does a search that finds a capability that was left out. */
     function light() {
       const spatial = shown === "kept" || shown === "done" || shown === "cloud", key = pointed || stuck;
-      const found = spatial ? sought() : null, lit = found || (shown === "kept" || shown === "done" ? counted(key) : null);
+      const run = shown === "kept" || shown === "done";
+      const found = spatial ? sought() : null, lit = found || (run ? (key === "out" && flatOn ? dropped() : counted(key)) : null);
       const gone = id => { const entry = states && typeof states.get === "function" ? states.get(id) : null; return Boolean(entry) && entry.state === "out"; };
-      const ghosts = (shown === "kept" || shown === "done") && (key === "out" || (Boolean(found) && hits.some(gone)));
+      const ghosts = run && !flatOn && (key === "out" || (Boolean(found) && hits.some(gone)));
       for (const item of list($("counts").children)) {
         const mine = record(item.dataset).key;
         if (!mine) continue;
-        const on = mine === key && (mine === "out" ? ghosts : Boolean(lit) && !found);
+        const on = mine === key && (mine === "out" && !flatOn ? ghosts : Boolean(lit) && !found);
         item.classList.toggle("on", on);
         item.setAttribute("aria-pressed", String(on && mine === stuck));
       }
       if (ghosts !== ghostly) { ghostly = ghosts; if (typeof sky.ghosts === "function") sky.ghosts(ghosts); }
       const next = lit ? (found ? "?" + query : key) + ":" + [...lit].sort().join(",") : "";
+      picked = lit;
       if (next === litKey) return;
       litKey = next;
       if (typeof sky.emphasize === "function") sky.emphasize(lit);
+      if (flatOn) syncFlat();
     }
     const keyOf = event => { for (let node = event && event.target, steps = 0; node && steps < 4; node = node.parentNode, steps++) { const key = record(node.dataset).key; if (key) return key; } return null; };
     $("counts").addEventListener("pointerover", event => { pointed = keyOf(event); light(); });
@@ -1335,13 +1477,13 @@
       hitAt = -1;
       $("found").textContent = !text ? "" : hits.length ? T("{n} found", {n: hits.length}) : T("none found");
       // In the flat tree the first row found is brought onto the stage as the search is typed.
-      if (shown === "select") { skyKey = ""; draw(); if (hits.length) reveal(hits[0]); } else light();
+      if (flatShown()) { skyKey = ""; draw(); if (hits.length) reveal(hits[0]); } else light();
     }
     function visit(step) {
       if (!hits.length) return;
       hitAt = (hitAt + step + hits.length) % hits.length;
       const id = hits[hitAt];
-      if (shown === "select") { const row = rows.get(id); reveal(id); if (row) attempt(() => focusOf(row).focus(), null); return; }
+      if (flatShown()) { const row = rows.get(id); reveal(id); if (row) attempt(() => focusOf(row).focus(), null); return; }
       if (typeof sky.frameOn === "function") sky.frameOn(id);
       sky.focus(id);
     }
@@ -1351,7 +1493,7 @@
       $("found").textContent = "";
       if (typeof sky.frameOn === "function") sky.frameOn(null);
       sky.focus(null);
-      if (shown === "select") { skyKey = ""; draw(); } else light();
+      if (flatShown()) { skyKey = ""; draw(); } else light();
     }
     finder.addEventListener("input", () => { query = words(finder.value).trim().toLowerCase(); seek(); });
     finder.addEventListener("keydown", event => {
@@ -1373,6 +1515,11 @@
     fixer.hidden = !moves;
     fix(fixed, false);
     fixer.addEventListener("click", () => fix(!fixed, true));
+    /* "3D | 2D": one button at the sky's corner. Pressed, the sky lays the run's tree flat (the move it makes for the
+       selection) and every capability stands in its row; pressed again, the tree goes back to space. It is the
+       reader's for as long as the page shows a tree in space, and starts in space again after a selection. */
+    const flatter = $("flat");
+    flatter.addEventListener("click", () => { flatWanted = !flatWanted; skyKey = ""; draw(); });
     /* The way back to the whole tree: shown while the sky is zoomed or frames a part of the tree (the sky says so). */
     const whole3 = $("whole");
     whole3.addEventListener("click", () => { if (typeof sky.frameOn === "function") sky.frameOn(null); });
@@ -1410,6 +1557,9 @@
       const progress = P.progress(view, graph, graphed ? states || undefined : undefined, last);
       last = progress;
       shown = name;
+      // The run's tree lies flat where its reader asked for that; after a selection the run starts in space again.
+      if (name === "select") flatWanted = false;
+      flatOn = flatWanted && sky !== still && !opens && (name === "cloud" || name === "kept" || name === "done");
 
       // The head: the project, the run's state, and what the tab says of it.
       const model = attempt(() => D.model(view), null), state = (model && attempt(() => D.overall(view, model), null)) || {label: D.T("Preparing"), cls: ""};
@@ -1507,11 +1657,20 @@
       $("select").hidden = name !== "select";
       if (name === "select") syncRows();
       const tree = treeNow(), empty = name === "mapping";
+      if (flatOn && !tree.nodes.length) flatOn = false;
+      if (flatOn && flatOf !== tree) buildFlat(tree); else if (!flatOn) dropFlat();
+      if (flatOn) syncFlat();
       // The search box is there while there is a tree to search; a search does not outlive its tree.
       const searchable = !empty && tree.nodes.length > 1;
       $("finder").hidden = !searchable;
       // The sky's own controls are there while a tree stands in space.
       $("tools").hidden = empty || name === "select" || !tree.nodes.length;
+      flatter.hidden = sky === still;
+      flatter.setAttribute("aria-pressed", String(flatOn));
+      flatter.setAttribute("aria-label", T("The sky in space, or flat as a tree"));
+      flatter.title = flatOn ? T("Back to the sky in space") : T("Lay the sky flat: the tree of the selection, every capability in the color of how far it is");
+      Array.from(flatter.children).forEach((word, at) => word.classList.toggle("on", (at === 1) === flatOn));
+      fixer.hidden = !moves || flatOn;      // a flat tree does not turn
       if (!searchable && query) { query = ""; finder.value = ""; hits = []; hitAt = -1; $("found").textContent = ""; }
       /* A run past its discovery whose tree cannot be drawn: neither its plan nor its function graph can be read
          (a service that answers /api/run alone, a record that is being written). The sky would be empty with
@@ -1527,22 +1686,26 @@
       // The flat tree's folds: the layout's own (null) until the owner opened or shut a group, then the owner's.
       /* While a search goes on in the flat tree, the groups over what is found are open, whatever the folds are:
          the folds themselves (the layout's, or the owner's) are kept as they were for when the search ends. */
-      const seeking = name === "select" && Boolean(query) && hits.length > 0;
+      const lying = name === "select" || flatOn, seeking = lying && Boolean(query) && hits.length > 0;
       const over = new Set();
       if (seeking) for (const id of hits) for (let up = record(tree.byId[id]).parent, steps = 0; up != null && steps < 64; up = record(tree.byId[up]).parent, steps++) over.add(up);
-      const shut = name === "select" && folds && (touched || seeking) ? new Set([...folds].filter(id => !over.has(id))) : null;
+      const shut = lying && folds && (touched || seeking) ? new Set([...folds].filter(id => !over.has(id))) : null;
       const next = empty ? {tree: null, states: null, mode: "3d", keep: null, held: null, collapsed: null}
-        : name === "cloud" ? {tree, states: null, mode: "3d", keep: null, held: null, collapsed: null}
         : name === "select" ? {tree, states: null, mode: "2d", keep: choice.kept(), held: heldRows(), collapsed: shut}
+        : name === "cloud" ? {tree, states: null, mode: "3d", keep: null, held: null, collapsed: null}
         : {tree, states, mode: "3d", keep: null, held: null, collapsed: null};
+      // (Laid flat, a run's tree keeps its states: each row's point is drawn in the look it has in space.)
+      if (flatOn) { next.mode = "2d"; next.collapsed = shut; }
       /* The canvas lies under the bars. The scene is fitted to what is free between them: the flat tree starts
          under the selection's controls, the sky leaves room for the line at its foot, and a narrow stage keeps
          less at its sides. No name is written under a bar (inset). */
-      const g = geometry(), narrow = g.wide < 640, side = name === "select" && g.wide >= SIDE.least;
+      const g = geometry(), narrow = g.wide < 640, side = lying && g.wide >= SIDE.least;
       /* The column at the side of the flat tree: the tree is laid out in what is left of the stage. What follows a
          Submit stands at its head and leaves the card its room; on a narrower stage that panel stands under the
          selection's controls and the tree starts below it. */
-      doc.body.classList.toggle("sided", side);
+      doc.body.classList.toggle("sided", side && name === "select");
+      doc.body.classList.toggle("columned", side);
+      doc.body.classList.toggle("flat", flatOn);
       const panel = choice ? record(choice.head).panel : null;
       if (panel) panel.style.maxHeight = side && !gateShown(panel) ? Math.max(120, g.tall - whole($("select").offsetHeight) - 250) + "px" : "";
       // The agent's panel stands in the same column: it leaves the card under it and the foot of the page their room
@@ -1551,9 +1714,10 @@
       if (aid) aid.style.maxHeight = side ? Math.max(180, g.tall - whole($("select").offsetHeight) - 250) + "px" : "";
       const head = name === "select" ? whole($("select").offsetHeight) : 0;
       const pad = name === "select" ? {top: g.top + Math.max(narrow ? 60 : 84, head + 10), right: side ? SIDE.edge + SIDE.width : narrow ? 4 : 20, bottom: g.bottom + 14, left: narrow ? 4 : 20}
+        : flatOn ? {top: g.top + FLAT_HEAD, right: side ? SIDE.edge + SIDE.width : narrow ? 4 : 20, bottom: g.bottom + Math.max(narrow ? 44 : 52, lineTall + 34), left: narrow ? 4 : 20}
         : {top: g.top + (narrow ? 18 : 30), right: narrow ? 14 : 28, bottom: g.bottom + Math.max(narrow ? 44 : 52, lineTall + 34), left: narrow ? 14 : 28};
       const inset = {top: g.top, right: 0, bottom: g.bottom + (lineTall ? lineTall + 26 : 0), left: 0};
-      const key = [name, empty ? 0 : tree.nodes.length + ":" + (tree.root || ""), record(plan).manifest_sha256 || "",
+      const key = [name, flatOn ? "flat" : "", empty ? 0 : tree.nodes.length + ":" + (tree.root || ""), record(plan).manifest_sha256 || "",
         next.keep ? [...next.keep].sort().join(",") : "", next.held ? "~" + [...next.held].sort().join(",") : "", next.collapsed ? "=" + [...next.collapsed].sort().join(",") : "",
         next.states ? [...next.states].map(([id, entry]) => id + ":" + entry.state + (entry.gap ? "g" : "") + (entry.live ? "l" : "")).join(",") : "",
         [pad.top, pad.right, pad.bottom, pad.left, inset.bottom, g.wide, g.tall].join(",")].join("|");
@@ -1561,7 +1725,7 @@
         skyKey = key;
         sky.set({...next, pad, inset, seed: record(plan).manifest_sha256 || record(graph).job_id || view.run_id || "nanolize"});
         // What the layout folded by itself is where the owner's own choice starts from.
-        if (name === "select" && !touched && !seeking) folds = new Set(list(sky.state().collapsed));
+        if (lying && !touched && !seeking) folds = new Set(list(sky.state().collapsed));
       }
       doc.body.dataset.scene = name;
       doc.body.dataset.tone = progress.tone;
@@ -1572,7 +1736,11 @@
         sky.celebrate(frozen === null ? undefined : frozen - 1.1);
       }
       if (frozen !== null) sky.frame(frozen);
-      if (name === "select") place();
+      // The rows of the run's flat tree end over the line at the foot of the sky, which stays readable; so does
+      // the word of how many more rows there are below.
+      $("tree").style.bottom = (flatOn && lineTall ? lineTall + 22 : 0) + "px";
+      $("more").style.bottom = flatOn && lineTall ? (lineTall + 24) + "px" : "";
+      if (lying) place();
 
       // The notice of a run that waits for its owner.
       const note = service || noticeText(scene, plan, here), box = $("notice");
@@ -1679,7 +1847,7 @@
     return {stop: () => { stopped = true; generation += 1; win.clearTimeout(timer); win.clearTimeout(openingTimer); if (watched) attempt(() => watched.disconnect(), null); if (controller) controller.destroy(); sky.destroy(); },
       // Asks for everything again and draws it; the bar starts from what the records say (a replay may go back).
       refresh: () => { force = true; last = null; win.clearTimeout(timer); return poll(); },
-      state: () => ({scene: shown, progress: last, choice, listOpen})};
+      state: () => ({scene: shown, progress: last, choice, listOpen, flat: flatOn})};
   }
 
   return {ZH, OPENING_MS, STATE_WORDS, KEPT_WHY, EXECUTION_WORDS, EXECUTION_PARTS, GATE_WORDS, GATE_TAIL, PLAN_NOTES, STAGE_TITLES, setLocale, T, plannerPlan, selectable, chooser, gateOf, notesOf,
