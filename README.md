@@ -16,7 +16,7 @@ agent answers no message.
 | `tmp-project-page/detectron2-attended-detail.html`, `tqdm-attended-detail.html` | The detailed run page for the two runs. |
 | `tmp-project-page/cases.html` | The detailed run page for the dry runs. |
 | `tmp-project-page/select.html`, `select-tqdm.html` | The detailed selection page of the two runs, as static copies. |
-| `frontend/` | The frontend's own files (HTML, CSS, JavaScript) that the pages are made of, as of commit `ede1230d` of the branch `claude/parallel-absorb-frontend`. |
+| `frontend/` | The frontend's own files (HTML, CSS, JavaScript) that the pages are made of, as of commit `c305e2e2` of the branch `main`. |
 | `recordings/` | What the two runs recorded: the run page's answers every two minutes, the function graphs, the review's plan, the selection the owner submitted and what the review's agent advised. Names of machines, accounts and paths are replaced. |
 
 ## What to look at

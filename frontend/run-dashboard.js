@@ -632,8 +632,8 @@
     "To keep them, write untested=keep or put their paths into carry=.": "要留下，写 untested=keep 或把路径写进 carry=。",
     "Not in this edition": "这一版不包含", "cannot be verified on this machine": "本机没法验证",
     "left out before Submit": "提交前就没有选入", "left out when the freeze ended": "冻结结束时由作业去掉",
-    "Capabilities that nothing on this machine can verify are left out under untested=drop, which is the default: no gap of the delivery, like a capability the review deselects, and their tokens are no compression. A capability that kept code imports is never left out, nor is a path under carry=":
-      "本机没法验证的功能，按 untested=drop（默认）不放进这一版：和评审页上没选的功能一样，不算交付的缺口；它们的 tokens 也不算压缩。保留的代码要导入的功能不会被去掉，写在 carry= 里的路径也不会",
+    "Capabilities that nothing on this machine can verify are left out under untested=drop (the default, untested=keep, keeps them as the original's code): no gap of the delivery, like a capability the review deselects, and their tokens are no compression. A capability that kept code imports is never left out, nor is a path under carry=":
+      "本机没法验证的功能，按 untested=drop 不放进这一版（默认是 untested=keep，按原样保留）：和评审页上没选的功能一样，不算交付的缺口；它们的 tokens 也不算压缩。保留的代码要导入的功能不会被去掉，写在 carry= 里的路径也不会",
     "Rewritten part": "重写部分的比例", "the job's own figure: the kept files count on neither side": "作业自己的数：两边都不含原样保留的文件",
     "Whole repository": "整个仓库的比例", "of the whole original, kept files counted on both sides": "相对整个原版，原样保留的文件两边都算进去",
     "Where the tokens went": "体积分三部分", "only what was rewritten smaller is compression": "只有“重写变小的”才是压缩",
@@ -1950,7 +1950,7 @@
       value: [capabilityCount(dropped.rows.length), dropped.files != null ? plural(dropped.files, "file") : "", dropped.tokens != null ? tokenCount(dropped.tokens) : "",
         T("cannot be verified on this machine")].filter(Boolean).join(" · "),
       tells: T("To keep them, write untested=keep or put their paths into carry=."),
-      rule: T("Capabilities that nothing on this machine can verify are left out under untested=drop, which is the default: no gap of the delivery, like a capability the review deselects, and their tokens are no compression. A capability that kept code imports is never left out, nor is a path under carry="),
+      rule: T("Capabilities that nothing on this machine can verify are left out under untested=drop (the default, untested=keep, keeps them as the original's code): no gap of the delivery, like a capability the review deselects, and their tokens are no compression. A capability that kept code imports is never left out, nor is a path under carry="),
       criteria: [...dropped.rows.slice(0, 40).map(row => ({status: "skipped", label: [row.id + " — " + (row.reason || T(KEEP_GROUP_LABELS[row.group])),
           row.when === "before_submit" ? T("left out before Submit") : row.when === "freeze" ? T("left out when the freeze ended") : "",
           row.files != null ? plural(row.files, "file") : "", row.tokens != null ? tokenCount(row.tokens) : ""].filter(Boolean).join(" · ")})),
